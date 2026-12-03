@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odliczanie do Wigilii</title>
+<style>
+  /* Outfit (SIL OFL 1.1), zmienna waga 300–800 – lokalnie, z zapasem w stosie czcionek */
+  @font-face{font-family:"Outfit";font-style:normal;font-weight:300 800;font-display:swap;
+    src:url(fonts/outfit-latin-ext.woff2) format("woff2");
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  @font-face{font-family:"Outfit";font-style:normal;font-weight:300 800;font-display:swap;
+    src:url(fonts/outfit-latin.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  :root{
+    --bg1:#0b0d14; --bg2:#1a0f16; --accent:#e5353b; --text:#f3f4f6; --muted:#9aa0ad;
+    --card:#1c1e26; --card-hi:#262935;
+    --card-a:rgba(28,30,38,.62); --card-hi-a:rgba(44,47,62,.62); --card-lo-a:rgba(18,20,26,.62);
+    --cw:56px; --ch:calc(var(--cw)*1.4);          /* zapas dla przeglądarek bez clamp() */
+    --gold:#ffd36e; --sceneH:200px;
+  }
+  @supports (width:clamp(1px,2vw,3px)){ :root{ --cw:clamp(26px,6.4vw,78px) } }
+  @supports (width:min(1px,2px)){ :root{ --sceneH:min(28vh,26.7vw) } }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
+    background:radial-gradient(ellipse at 50% 100%,var(--bg2),var(--bg1) 70%);
+    display:grid;place-items:center;overflow:hidden;
+    padding-bottom:calc(var(--sceneH) + 8px);
+  }
+  #fx{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;pointer-events:none;z-index:1}
+  main{position:relative;z-index:2;text-align:center;padding:16px;perspective:1200px}
+  h1{font-family:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;
+    line-height:1.05;margin-bottom:10px}
+  h1 .t1{display:block;font-size:15px;font-size:clamp(13px,2.1vw,22px);font-weight:300;
+    letter-spacing:.42em;text-transform:uppercase;color:#f1e6d2;padding-left:.42em}
+  h1 .t2{display:inline-block;font-size:48px;font-size:clamp(40px,9.5vw,104px);margin-top:6px;
+    letter-spacing:-.02em;
+    color:#ffd36e;                                /* zapas bez gradientu na tekście */
+    text-shadow:0 3px 0 #7a1d22,0 0 34px rgba(229,53,59,.55)}
+  @supports ((-webkit-background-clip:text) or (background-clip:text)){
+    h1 .t2{background:linear-gradient(180deg,#fff3c4 0%,#ffd36e 45%,#e5353b 100%);
+      -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+      color:transparent;text-shadow:none;filter:drop-shadow(0 0 18px rgba(229,53,59,.5))}
+  }
+  .sub{color:var(--muted);font-size:15px;font-size:clamp(13px,1.8vw,18px);margin-bottom:28px;margin-bottom:clamp(18px,4vh,40px)}
+  .clock{display:flex;gap:14px;gap:clamp(6px,2.2vw,28px);justify-content:center;flex-wrap:wrap;
+    transform:rotateX(8deg);transform-style:preserve-3d}
+  .unit{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .digits{display:flex;gap:4px}
+  .label{font-size:12px;font-size:clamp(10px,1.3vw,14px);text-transform:uppercase;letter-spacing:.2em;color:var(--muted)}
+
+  /* flip card */
+  .card{position:relative;width:var(--cw);height:var(--ch);font-size:calc(var(--ch)*.78);
+    font-weight:700;font-variant-numeric:tabular-nums;line-height:var(--ch);perspective:500px;
+    filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}
+  .half{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:var(--card);background:var(--card-a);
+    backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .half span{position:absolute;left:0;width:100%;height:var(--ch);text-align:center}
+  .top,.flip-top{top:0;border-radius:10px 10px 0 0;
+    background:#222531;background:linear-gradient(var(--card-hi-a),var(--card-a));
+    border:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(0,0,0,.6)}
+  .bottom,.flip-bottom{bottom:0;border-radius:0 0 10px 10px;
+    background:#16181f;background:linear-gradient(var(--card-a),var(--card-lo-a));
+    border:1px solid rgba(255,255,255,.07);border-top:0}
+  .top span,.flip-top span{top:0}
+  .bottom span,.flip-bottom span{top:calc(var(--ch)*-.5)}
+  .flip-top,.flip-bottom{visibility:hidden;background:#262935}   /* klapki tylko w trakcie przewijania, nieprzezroczyste */
+  .flip-bottom{background:#1a1c23}
+  .card.go .flip-top,.card.go .flip-bottom{visibility:visible}
+  .flip-top{transform-origin:50% 100%;z-index:3}
+  .flip-bottom{transform-origin:50% 0;transform:rotateX(90deg);z-index:2}
+  .card.go .flip-top{animation:ft .32s ease-in forwards}
+  .card.go .flip-bottom{animation:fb .32s .32s ease-out forwards}
+  @keyframes ft{to{transform:rotateX(-90deg)}}
+  @keyframes fb{to{transform:rotateX(0)}}
+  /* hinge line + side notches */
+  .card::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;
+    background:rgba(0,0,0,.75);z-index:5}
+  .unit.sec .half span{color:#ff5a5f}
+
+  /* ---------- decorative scene (transform/opacity only = cheap) ---------- */
+  .stars{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none}
+  .stars i{position:absolute;border-radius:50%;background:#fff;animation:tw 2.6s ease-in-out infinite}
+  .moon{position:fixed;left:7vw;top:13vh;width:54px;height:54px;border-radius:50%;z-index:0;
+    box-shadow:-13px 7px 0 0 #f7edc0;filter:drop-shadow(0 0 16px rgba(255,240,180,.45));pointer-events:none}
+  .garland{position:fixed;left:0;top:0;width:100%;height:70px;z-index:1;pointer-events:none}
+  .sleigh{position:fixed;top:6vh;left:0;width:170px;z-index:0;pointer-events:none;
+    animation:fly 28s linear infinite}
+  @keyframes fly{0%{transform:translate(-220px,14px)}46%{transform:translate(calc(100vw + 60px),-18px)}
+    100%{transform:translate(calc(100vw + 60px),-18px)}}
+  .scene{position:fixed;left:0;bottom:0;width:100%;height:var(--sceneH);overflow:visible;
+    z-index:0;pointer-events:none}
+  .bulb{animation:tw 1.6s ease-in-out infinite;animation-delay:var(--d,0s)}
+  @keyframes tw{0%,100%{opacity:.3}50%{opacity:1}}
+  .sway{animation:sway 4.5s ease-in-out infinite;transform-origin:0 0}
+  @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+  .starpulse{animation:sp 2s ease-in-out infinite}
+  @keyframes sp{0%,100%{transform:scale(.85)}50%{transform:scale(1.2)}}
+  .wave{animation:wv 1.3s ease-in-out infinite alternate;transform-origin:0 0}
+  @keyframes wv{from{transform:rotate(-25deg)}to{transform:rotate(20deg)}}
+  .win{animation:fl 3.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+  @keyframes fl{0%,100%{opacity:1}45%{opacity:.82}50%{opacity:.55}55%{opacity:.9}}
+  .puff{animation:puff 3.6s ease-out infinite;animation-delay:var(--d,0s);opacity:0}
+  @keyframes puff{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:.7}
+    100%{transform:translate(20px,-95px) scale(1.9);opacity:0}}
+  .santa-run{animation:santa 22s linear infinite;opacity:0}
+  @keyframes santa{
+    0%{transform:translate(-90px,288px);opacity:0}
+    2%{transform:translate(-60px,288px);opacity:1}
+    31%{transform:translate(560px,288px)}
+    32%{transform:translate(582px,225px)}
+    33.3%{transform:translate(606px,176px)}
+    34.6%{transform:translate(632px,172px)}
+    36%{transform:translate(655px,186px)}
+    54%{transform:translate(940px,186px)}
+    55.5%{transform:translate(968px,150px)}
+    57%{transform:translate(1013px,126px)}
+    60%{transform:translate(1013px,126px)}
+    67%{transform:translate(1013px,242px);opacity:1}
+    67.5%{transform:translate(1013px,242px);opacity:0}
+    100%{transform:translate(-90px,288px);opacity:0}}
+  .bob{animation:bob .5s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-3px)}}
+  .lg{animation:lg .5s ease-in-out infinite alternate}
+  .lg.b{animation-direction:alternate-reverse}
+  @keyframes lg{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+  .arm{animation:lg .5s ease-in-out infinite alternate-reverse;transform-origin:0 0}
+  .bubble{opacity:0;animation:bub 22s linear infinite}
+  @keyframes bub{0%,52%{opacity:0}54%,64%{opacity:1}66%,100%{opacity:0}}
+  .spark{opacity:0;animation:spark 22s linear infinite}
+  @keyframes spark{0%,66%{opacity:0;transform:scale(0)}68%{opacity:1;transform:scale(1.3)}
+    75%{opacity:0;transform:scale(2.2)}100%{opacity:0}}
+  .run{animation:lg .22s ease-in-out infinite alternate;transform-origin:0 0}
+  .nose{animation:tw 1s ease-in-out infinite}
+
+  /* ---------- po odliczaniu: gwiazda betlejemska (24.12) → szopka + światłość (od 20:00) ---------- */
+  .done{display:none}
+  body.holiday .clock,body.holiday .sub.count,body.holiday h1{display:none}
+  body.holiday .done{display:block}
+  .hero{display:block;margin:0 auto;width:100%;max-width:520px;height:auto;max-height:44vh;overflow:visible}
+  .done h2{font-family:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:800;
+    letter-spacing:-.02em;font-size:38px;font-size:clamp(32px,6.4vw,68px);line-height:1.1;color:#ffd36e;
+    text-shadow:0 3px 0 #7a1d22,0 0 36px rgba(229,53,59,.5)}
+  .done .sub{margin:6px 0 0;color:#e9dcc2}
+  .wash{position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at 50% 52%,rgba(255,196,90,.30),rgba(255,196,90,0) 62%);
+    transition:opacity 4s ease}
+  body.nativity .wash{opacity:1}
+  .nat,.beam{opacity:0;transition:opacity 3.5s ease}
+  body.nativity .nat,body.nativity .beam{opacity:1}
+  .starsize{transform:scale(1.2);transition:transform 3s ease}
+  body.nativity .starsize{transform:scale(.8)}
+  body.holiday .stararrive{animation:starIn 2.8s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes starIn{0%{transform:translate(0,-140px) scale(0);opacity:0}
+    55%{transform:translate(0,0) scale(1.5);opacity:1}100%{transform:translate(0,0) scale(1);opacity:1}}
+  .flash{opacity:0;animation:flash 2.8s ease-out both}
+  @keyframes flash{0%,35%{opacity:0;transform:scale(0)}50%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(7)}}
+  .rays{animation:spin 60s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .shimmer{animation:shim 3.2s ease-in-out infinite}
+  @keyframes shim{0%,100%{opacity:.7}50%{opacity:1}}
+  .glow{animation:glow 3.6s ease-in-out infinite;transform-origin:300px 300px}
+  @keyframes glow{0%,100%{transform:scale(.92);opacity:.8}50%{transform:scale(1.08);opacity:1}}
+  .halo{animation:shim 2.4s ease-in-out infinite}
+  .swing{animation:swing 3s ease-in-out infinite;transform-origin:0 0}
+  @keyframes swing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  .graze{animation:graze 3.4s ease-in-out infinite}
+  @keyframes graze{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+  /* ---------- wersja mobilna ---------- */
+  @media (max-width:600px){ .card{filter:none} h1 .t2{filter:none} }
+  /* telefon pionowo: licznik 2×2 z dużymi kartami, scena przycięta do domku z kominem */
+  @media (max-aspect-ratio:4/5){
+    :root{--cw:56px;--sceneH:200px}
+    .clock{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:22px 28px}
+    .digits{gap:5px}
+    .unit{gap:10px}
+    .label{font-size:11px;letter-spacing:.22em}
+    h1 .t1{font-size:12px;letter-spacing:.3em;padding-left:.3em}
+    h1 .t2{font-size:56px}
+    .sub{margin-bottom:22px}
+    .moon{width:40px;height:40px;box-shadow:-10px 5px 0 0 #f7edc0;top:9vh;left:6vw}
+    .sleigh{width:120px;top:5vh}
+    .done h2{font-size:38px}
+    .hero{max-width:420px}
+  }
+  @supports (width:clamp(1px,2vw,3px)){
+    @media (max-aspect-ratio:4/5){ :root{--cw:clamp(40px,14.5vw,76px)} h1 .t2{font-size:clamp(46px,15vw,84px)} }
+  }
+  @supports (width:min(1px,2px)){
+    @media (max-aspect-ratio:4/5){ :root{--sceneH:min(26vh,44.4vw)} }
+  }
+  /* telefon poziomo (niski ekran): ciaśniej, bez księżyca i sań */
+  @media (max-height:520px) and (min-aspect-ratio:4/5){
+    body{padding-top:30px}
+    :root{--cw:40px}
+    .moon,.sleigh{display:none}
+    .garland{height:44px}
+    h1{margin-bottom:4px}
+    h1 .t1{font-size:12px;letter-spacing:.3em}
+    h1 .t2{font-size:52px;margin-top:0}
+    .sub{margin-bottom:10px;font-size:12px}
+    .unit{gap:6px}
+    .label{font-size:10px}
+    .done h2{font-size:30px}
+    .done .sub{font-size:12px}
+    .hero{max-height:52vh}
+  }
+  @supports (width:clamp(1px,2vw,3px)){
+    @media (max-height:520px) and (min-aspect-ratio:4/5){ :root{--cw:clamp(26px,11vh,56px)} h1 .t2{font-size:clamp(34px,15vh,64px)} }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card.go .flip-top,.card.go .flip-bottom{animation-duration:.01s}
+    .hero *,.wash{animation:none!important;transition:none!important}
+    .scene *,.sleigh,.stars i,.garland *{animation:none!important}
+    .santa-run,.sleigh{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="moon" aria-hidden="true"></div>
+<div class="wash" aria-hidden="true"></div>
+<svg class="garland" id="garland" aria-hidden="true"></svg>
+
+<!-- sanie z reniferami -->
+<svg class="sleigh" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 220 70" aria-hidden="true">
+  <defs>
+    <g id="deer">
+      <ellipse rx="17" ry="8" fill="#8d5a2e"/>
+      <g transform="translate(-9,6)"><line class="run" x1="0" y1="0" x2="0" y2="15" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/></g>
+      <g transform="translate(9,6)"><line class="run" style="animation-direction:alternate-reverse" x1="0" y1="0" x2="0" y2="15" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/></g>
+      <circle cx="19" cy="-9" r="6.5" fill="#a06a38"/>
+      <path d="M21,-14 l4,-10 m-4,10 l-6,-8 m10,2 l5,-3" stroke="#d9b38c" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M2,50 H78 q12,0 8,-14" stroke="#f5c542" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M8,44 H74 q6,0 8,-12 L70,34 H14z" fill="#c62828"/>
+  <circle cx="30" cy="30" r="10" fill="#8d5a2e"/>
+  <circle cx="52" cy="28" r="6" fill="#f7cfae"/><path d="M46,26 Q52,14 60,24z" fill="#e5353b"/>
+  <line x1="80" y1="38" x2="118" y2="36" stroke="#f5c542" stroke-width="1.5"/>
+  <use href="#deer" xlink:href="#deer" transform="translate(130,34)"/>
+  <use href="#deer" xlink:href="#deer" transform="translate(172,32)"/>
+  <circle class="nose" cx="199" cy="24" r="3" fill="#ff3b3b"/>
+</svg>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<svg class="scene" id="scene" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <defs>
+    <linearGradient id="snowG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f8ff"/><stop offset="1" stop-color="#b9c8e2"/></linearGradient>
+    <radialGradient id="glowG"><stop offset="0" stop-color="#ffe27a" stop-opacity=".9"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient>
+    <path id="st" d="M0,-8 L2.4,-2.4 L8,0 L2.4,2.4 L0,8 L-2.4,2.4 L-8,0 L-2.4,-2.4Z"/>
+    <clipPath id="santaClip"><!-- wszystko oprócz wnętrza komina poniżej jego krawędzi -->
+      <rect x="-3000" y="-3000" width="3979" height="7000"/>
+      <rect x="1047" y="-3000" width="4000" height="7000"/>
+      <rect x="979" y="-3000" width="68" height="3128"/>
+    </clipPath>
+    <g id="lolli">
+      <line x1="0" y1="0" x2="0" y2="-62" stroke="#f1f1f1" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="0" cy="-86" r="24" fill="currentColor"/>
+      <path d="M0,-86 c3,-3 8,-1 8,4 c0,8 -12,11 -17,3 c-7,-11 3,-22 14,-21 c15,2 20,20 10,31" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g id="cane">
+      <path d="M0,0 V-70 a16,16 0 0 1 32,0" fill="none" stroke="#fff" stroke-width="10"/>
+      <path d="M0,0 V-70 a16,16 0 0 1 32,0" fill="none" stroke="currentColor" stroke-width="10" stroke-dasharray="9 9"/>
+    </g>
+  </defs>
+
+  <!-- śnieg -->
+  <rect x="-3000" y="285" width="7200" height="700" fill="url(#snowG)"/>
+
+  <!-- choinka -->
+  <g id="gTree" transform="translate(0,0)">
+    <rect x="160" y="243" width="20" height="44" fill="#6b4423"/>
+    <polygon points="170,150 100,245 240,245" fill="#1a6b3b"/>
+    <polygon points="170,110 115,190 225,190" fill="#22854a"/>
+    <polygon points="170,70 130,140 210,140" fill="#2a9157"/>
+    <circle cx="170" cy="62" r="26" fill="url(#glowG)" class="bulb" style="--d:0s"/>
+    <g transform="translate(170,62)"><g class="starpulse"><use href="#st" xlink:href="#st" transform="scale(2.4)" fill="#ffd54a"/></g></g>
+    <g id="treeLights"></g>
+    <rect x="105" y="262" width="34" height="26" fill="#e5353b"/><rect x="119" y="262" width="6" height="26" fill="#fff"/><rect x="105" y="272" width="34" height="5" fill="#fff"/>
+    <rect x="205" y="268" width="28" height="20" fill="#3B82F6"/><rect x="216" y="268" width="6" height="20" fill="#f5c542"/>
+  </g>
+
+  <!-- laski cukrowe i lizaki -->
+  <g id="gC1" transform="translate(300,288)"><g class="sway" style="color:#e5353b"><use href="#cane" xlink:href="#cane"/></g></g>
+  <g id="gC2" transform="translate(336,288)"><g class="sway" style="color:#22a35a;animation-delay:-1.2s"><use href="#cane" xlink:href="#cane"/></g></g>
+  <g id="gL1" transform="translate(400,288)"><g class="sway" style="color:#ff5c8a;animation-delay:-.6s"><use href="#lolli" xlink:href="#lolli"/></g></g>
+  <g id="gL2" transform="translate(445,288)"><g class="sway" style="color:#3B82F6;animation-delay:-2s"><use href="#lolli" xlink:href="#lolli"/></g></g>
+
+  <!-- bałwan -->
+  <g id="gSnow" transform="translate(515,288)">
+    <circle cy="-30" r="30" fill="#fff" stroke="#cdd9ec" stroke-width="2"/>
+    <circle cy="-72" r="22" fill="#fff" stroke="#cdd9ec" stroke-width="2"/>
+    <circle cy="-106" r="16" fill="#fff" stroke="#cdd9ec" stroke-width="2"/>
+    <circle cx="-5" cy="-110" r="2" fill="#222"/><circle cx="5" cy="-110" r="2" fill="#222"/>
+    <path d="M0,-105 l16,3 l-16,3z" fill="#ff8a1f"/>
+    <rect x="-12" y="-136" width="24" height="16" fill="#222"/><rect x="-18" y="-122" width="36" height="5" fill="#222"/>
+    <rect x="-17" y="-92" width="34" height="6" rx="3" fill="#e5353b"/>
+    <circle cy="-70" r="2.4" fill="#222"/><circle cy="-58" r="2.4" fill="#222"/>
+    <g transform="translate(20,-74)"><g class="wave"><line x1="0" y1="0" x2="26" y2="-8" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/></g></g>
+    <line x1="-20" y1="-74" x2="-42" y2="-60" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- domek -->
+  <rect x="640" y="200" width="480" height="88" fill="#3a2a34"/>
+  <rect x="630" y="186" width="500" height="20" fill="#5b2a3a"/>
+  <rect x="620" y="182" width="520" height="14" rx="7" fill="#fff"/>
+  <g id="icicles"></g><g id="roofLights"></g>
+  <rect class="win" style="--d:0s" x="690" y="228" width="60" height="44" rx="3" fill="#ffd36e"/>
+  <rect class="win" style="--d:1s" x="780" y="228" width="60" height="44" rx="3" fill="#ffd36e"/>
+  <rect class="win" style="--d:2s" x="1040" y="228" width="60" height="44" rx="3" fill="#ffd36e"/>
+  <path d="M720,228V272M690,250H750M810,228V272M780,250H840M1070,228V272M1040,250H1100" stroke="#3a2a34" stroke-width="3"/>
+  <rect x="900" y="232" width="46" height="56" rx="4" fill="#6b4423"/>
+  <circle cx="923" cy="255" r="10" fill="none" stroke="#1f7a45" stroke-width="5"/>
+  <circle cx="916" cy="249" r="2" fill="#e5353b"/><circle cx="930" cy="261" r="2" fill="#e5353b"/>
+
+  <!-- dym z komina -->
+  <g transform="translate(1013,120)">
+    <circle class="puff" style="--d:0s" r="9" fill="#cfd6e6"/><circle class="puff" style="--d:1.2s" r="9" fill="#cfd6e6"/><circle class="puff" style="--d:2.4s" r="9" fill="#cfd6e6"/>
+  </g>
+
+  <!-- MIKOŁAJ -->
+  <g clip-path="url(#santaClip)"><g class="santa-run"><g class="bob">
+    <g transform="translate(-20,-46)"><ellipse rx="15" ry="17" fill="#8d5a2e"/><path d="M-6,-15 q6,-8 12,0" fill="none" stroke="#5a3a1c" stroke-width="3"/></g>
+    <g transform="translate(-4,-26)"><g class="lg b"><rect x="-4" y="0" width="9" height="19" fill="#b71c1c"/><rect x="-4" y="17" width="14" height="9" rx="3" fill="#15151a"/></g></g>
+    <g transform="translate(5,-26)"><g class="lg"><rect x="-4" y="0" width="9" height="19" fill="#d32f2f"/><rect x="-4" y="17" width="14" height="9" rx="3" fill="#15151a"/></g></g>
+    <rect x="-16" y="-64" width="32" height="42" rx="14" fill="#e5353b"/>
+    <rect x="-16" y="-42" width="32" height="6" fill="#1a1a1f"/><rect x="-4" y="-43" width="8" height="8" rx="1" fill="#f5c542"/>
+    <rect x="-16" y="-27" width="32" height="6" rx="3" fill="#fff"/>
+    <g transform="translate(6,-56)"><g class="arm"><rect x="-4" y="0" width="9" height="22" rx="4" fill="#d32f2f"/><circle cx="0" cy="24" r="5" fill="#fff"/></g></g>
+    <circle cx="3" cy="-74" r="11" fill="#f7cfae"/>
+    <path d="M-7,-73 Q3,-46 14,-73 Q3,-64 -7,-73Z" fill="#fff"/>
+    <circle cx="9" cy="-76" r="1.7" fill="#222"/><circle cx="13" cy="-72" r="2.2" fill="#e57373"/>
+    <path d="M-9,-81 Q-2,-104 20,-92 Q16,-90 14,-81Z" fill="#e5353b"/>
+    <rect x="-10" y="-84" width="26" height="6" rx="3" fill="#fff"/><circle cx="20" cy="-92" r="4.5" fill="#fff"/>
+  </g></g></g>
+
+  <!-- komin (przód) -->
+  <rect x="985" y="138" width="56" height="50" fill="#8a3b32"/>
+  <path d="M985,152H1041M985,166H1041M985,180H1041M1006,138V152M1020,152V166M1000,166V180" stroke="#6b2b25" stroke-width="2"/>
+  <rect x="979" y="128" width="68" height="12" rx="3" fill="#6e2d27"/>
+  <rect x="975" y="124" width="76" height="6" rx="3" fill="#fff"/>
+
+  <!-- „Ho ho ho!” + iskry po zjeździe -->
+  <g transform="translate(930,76)"><g class="bubble">
+    <rect x="-56" y="-28" width="112" height="34" rx="14" fill="#fff"/><polygon points="30,5 52,5 68,24" fill="#fff"/>
+    <text x="0" y="-5" text-anchor="middle" font-size="19" font-weight="700" fill="#b71c1c" font-family="system-ui,sans-serif">Ho ho ho!</text>
+  </g></g>
+  <g transform="translate(1013,112)">
+    <g class="spark" style="transform-origin:0 0"><use href="#st" xlink:href="#st" fill="#ffd54a" transform="translate(-22,-4) scale(1.4)"/></g>
+    <g class="spark" style="transform-origin:0 0;animation-delay:.15s"><use href="#st" xlink:href="#st" fill="#fff" transform="translate(0,-16) scale(1.8)"/></g>
+    <g class="spark" style="transform-origin:0 0;animation-delay:.3s"><use href="#st" xlink:href="#st" fill="#ffd54a" transform="translate(22,-6) scale(1.3)"/></g>
+  </g>
+</svg>
+<main>
+  <h1 id="title"><span class="t1" id="t1">Do Wigilii zostało</span><span class="t2" id="t2">&nbsp;</span></h1>
+  <p class="sub count" id="sub"></p>
+  <div class="clock" id="clock" role="timer" aria-live="off"></div>
+  <div class="done">
+    <svg class="hero" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 380" aria-hidden="true">
+      <defs>
+        <linearGradient id="tailG" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="-270" y2="-60">
+          <stop offset="0" stop-color="#fff6d0" stop-opacity=".85"/><stop offset="1" stop-color="#ffd36e" stop-opacity="0"/></linearGradient>
+        <linearGradient id="beamG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffe9a8" stop-opacity=".6"/><stop offset="1" stop-color="#ffd36e" stop-opacity=".08"/></linearGradient>
+        <radialGradient id="warmG"><stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset=".5" stop-color="#ffb84d" stop-opacity=".3"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></radialGradient>
+        <radialGradient id="starG"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".35" stop-color="#ffeaa0" stop-opacity=".55"/><stop offset="1" stop-color="#ffd36e" stop-opacity="0"/></radialGradient>
+        <path id="bigstar" d="M0,-60 L6,-6 L60,0 L6,6 L0,60 L-6,6 L-60,0 L-6,-6Z"/>
+      </defs>
+
+      <!-- SZOPKA (pojawia się o 20:00) -->
+      <g class="nat">
+        <rect x="196" y="205" width="9" height="140" fill="#5a3a22"/><rect x="395" y="205" width="9" height="140" fill="#5a3a22"/>
+        <rect x="205" y="205" width="190" height="140" fill="#23160e" opacity=".7"/>
+        <polygon points="160,208 300,135 440,208" fill="#6b4a2b"/>
+        <path d="M185,200 L300,140 M215,204 L300,158 M245,206 L300,176 M415,200 L300,140 M385,204 L300,158 M355,206 L300,176" stroke="#8a6a3d" stroke-width="2" fill="none"/>
+        <polygon points="160,208 440,208 432,217 168,217" fill="#4a2f1d"/>
+        <path d="M180,192 Q300,128 420,192 Q300,152 180,192Z" fill="#eaf1ff" opacity=".92"/>
+        <circle class="glow" cx="300" cy="300" r="135" fill="url(#warmG)"/>
+        <ellipse cx="300" cy="343" rx="128" ry="14" fill="#b58a3a"/>
+        <path d="M190,343 l10,-6 m20,6 l8,-5 m340,5 l-10,-6 m-30,6 l-8,-5 M250,345 l6,-5 m90,5 l7,-5" stroke="#e6c36a" stroke-width="2" fill="none"/>
+        <!-- żłóbek + Dzieciątko -->
+        <polygon points="268,318 332,318 324,340 276,340" fill="#7b5230"/>
+        <path d="M276,340 L266,348 M324,340 L334,348" stroke="#5a3a22" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="300" cy="318" rx="31" ry="6" fill="#e6c36a"/>
+        <ellipse cx="302" cy="312" rx="17" ry="8" fill="#fff3e0"/>
+        <circle cx="289" cy="310" r="6.5" fill="#f7cfae"/>
+        <circle class="halo" cx="289" cy="310" r="11" fill="none" stroke="#ffe27a" stroke-width="2"/>
+        <!-- Maryja -->
+        <path d="M222,345 Q222,300 248,288 Q262,284 268,298 L272,345Z" fill="#3b6fd6"/>
+        <circle cx="250" cy="272" r="10.5" fill="#f7cfae"/>
+        <path d="M238,274 Q250,250 263,274 Q250,263 238,274Z" fill="#2f5bb8"/>
+        <circle class="halo" cx="250" cy="272" r="16" fill="none" stroke="#ffe27a" stroke-width="1.8"/>
+        <!-- Józef -->
+        <path d="M352,345 L358,285 Q368,275 380,285 L386,345Z" fill="#9a6a35"/>
+        <circle cx="369" cy="268" r="10" fill="#f7cfae"/>
+        <path d="M359,266 Q369,252 379,266 Q369,259 359,266Z" fill="#4a2f1d"/>
+        <ellipse cx="369" cy="276" rx="7" ry="5" fill="#6b4423"/>
+        <circle class="halo" cx="369" cy="268" r="15" fill="none" stroke="#ffe27a" stroke-width="1.8"/>
+        <line x1="398" y1="244" x2="398" y2="345" stroke="#6b4423" stroke-width="4" stroke-linecap="round"/>
+        <g transform="translate(398,244)"><g class="swing"><line x1="0" y1="0" x2="0" y2="8" stroke="#6b4423" stroke-width="2"/>
+          <circle cy="16" r="12" fill="url(#warmG)"/><rect x="-5" y="10" width="10" height="13" rx="2" fill="#ffd36e"/></g></g>
+        <!-- owce -->
+        <g transform="translate(138,344)"><g class="graze">
+          <line x1="-8" y1="-8" x2="-8" y2="0" stroke="#333" stroke-width="3"/><line x1="8" y1="-8" x2="8" y2="0" stroke="#333" stroke-width="3"/>
+          <ellipse cy="-16" rx="18" ry="11" fill="#fff"/><circle cx="-8" cy="-20" r="7" fill="#fff"/><circle cx="8" cy="-21" r="7" fill="#fff"/>
+          <circle cx="19" cy="-17" r="6" fill="#2a2a30"/></g></g>
+        <g transform="translate(462,346) scale(-1,1)"><g class="graze" style="animation-delay:-1.4s">
+          <line x1="-8" y1="-8" x2="-8" y2="0" stroke="#333" stroke-width="3"/><line x1="8" y1="-8" x2="8" y2="0" stroke="#333" stroke-width="3"/>
+          <ellipse cy="-16" rx="18" ry="11" fill="#fff"/><circle cx="-8" cy="-20" r="7" fill="#fff"/><circle cx="8" cy="-21" r="7" fill="#fff"/>
+          <circle cx="19" cy="-17" r="6" fill="#2a2a30"/></g></g>
+      </g>
+
+      <!-- strumień światła (światłość) z gwiazdy na żłóbek -->
+      <g class="beam"><polygon class="shimmer" points="291,100 309,100 392,340 208,340" fill="url(#beamG)"/></g>
+
+      <!-- GWIAZDA BETLEJEMSKA (od 24.12 00:00) -->
+      <g transform="translate(300,72)"><g class="stararrive"><g class="starsize">
+        <path d="M0,0 C-70,-6 -170,-26 -270,-62 C-180,-10 -80,22 0,0Z" fill="url(#tailG)" class="shimmer"/>
+        <g class="rays" opacity=".55">
+          <path d="M0,0 L-5,-120 L5,-120Z M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(0)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(45)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(90)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(135)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(180)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(225)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(270)"/>
+          <path d="M0,0 L-5,-120 L5,-120Z" fill="#fff0b8" transform="rotate(315)"/>
+        </g>
+        <circle class="starpulse" r="70" fill="url(#starG)"/>
+        <g class="starpulse" style="animation-duration:3s"><use href="#bigstar" xlink:href="#bigstar" fill="#fff3c4" transform="rotate(45) scale(.62)"/>
+        <use href="#bigstar" xlink:href="#bigstar" fill="#ffe27a"/></g>
+        <circle r="7" fill="#fff"/>
+      </g>
+      <circle class="flash" r="40" fill="#fff"/></g></g>
+    </svg>
+    <h2 id="doneTitle">Wesołych Świąt!</h2>
+    <p class="sub" id="doneSub"></p>
+  </div>
+</main>
+
+<script>
+/* ---------- config ---------- */
+const TARGET_MONTH = 11, TARGET_DAY = 24;   // 24.12, 00:00 czasu lokalnego
+const RESET_MONTH = 0, RESET_DAY = 15;      // od 15.01 liczymy od nowa
+// podgląd: index.html?now=2026-12-23T23:59:50
+const q = new URLSearchParams(location.search).get('now');
+const t0 = q ? new Date(q).getTime() : null, p0 = performance.now();
+const now = () => t0 ? new Date(t0 + performance.now() - p0) : new Date();
+
+/** Fazy roku:
+ *  count    – odliczanie (15.01 → 24.12 00:00)
+ *  star     – 24.12 00:00–19:59: gwiazda betlejemska
+ *  nativity – 24.12 od 20:00 do 14.01: szopka + światłość (od 15.01 odliczanie startuje od nowa) */
+function phase(d){
+  const y = d.getFullYear();
+  if (d < new Date(y, RESET_MONTH, RESET_DAY)) return {mode:'nativity'};   // 1–14 stycznia
+  const target = new Date(y, TARGET_MONTH, TARGET_DAY);
+  if (d < target) return {mode:'count', target};
+  return d < new Date(y, TARGET_MONTH, TARGET_DAY, 20) ? {mode:'star'} : {mode:'nativity'};
+}
+
+/* ---------- flip cards ---------- */
+function makeCard(){
+  const el = document.createElement('div'); el.className='card';
+  el.innerHTML = '<div class="half top"><span>0</span></div><div class="half bottom"><span>0</span></div>'+
+    '<div class="half flip-top"><span>0</span></div><div class="half flip-bottom"><span>0</span></div>';
+  const s = [...el.querySelectorAll('span')];
+  const [top,bottom,ft,fb] = s;
+  let cur = '0';
+  el.set = (v, animate=true) => {
+    if (v === cur) return;
+    if (!animate) { s.forEach(x=>x.textContent=v); cur=v; return; }
+    bottom.textContent = cur;                       // dolna połowa trzyma starą cyfrę do połowy obrotu
+    top.textContent = v; ft.textContent = cur; fb.textContent = v;
+    el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+    cur = v;
+    clearTimeout(el._t);
+    el._t = setTimeout(()=>{                          // koniec: wszystkie cztery połowy = nowa cyfra
+      s.forEach(x=>x.textContent=v); el.classList.remove('go'); }, 680);
+  };
+  return el;
+}
+/** digits=0 → liczba kart dopasowana do wartości (bez zer z przodu) */
+function makeUnit(label, digits, cls=''){
+  const u = document.createElement('div'); u.className='unit '+cls;
+  const row = document.createElement('div'); row.className='digits';
+  let cards = [];
+  const build = n => { cards = Array.from({length:n}, makeCard); while (row.firstChild) row.removeChild(row.firstChild); cards.forEach(c=>row.appendChild(c)); };
+  build(digits || 1);
+  const l = document.createElement('div'); l.className='label'; l.textContent=label;
+  u.append(row,l);
+  u.setLabel = t => { if (l.textContent !== t) l.textContent = t; };
+  u.set = (n, animate) => {
+    const str = digits ? String(n).padStart(digits,'0').slice(-digits) : String(n);
+    if (str.length !== cards.length){ build(str.length); animate = false; }
+    cards.forEach((c,i)=>c.set(str[i], animate));
+  };
+  return u;
+}
+const clock = document.getElementById('clock');
+const units = {
+  d: makeUnit('dni',0), h: makeUnit('godzin',2), m: makeUnit('minut',2), s: makeUnit('sekund',2,'sec')
+};
+Object.values(units).forEach(u=>clock.append(u));
+
+/* ---------- tick ---------- */
+const pl = (n,a,b,c)=> n===1?a : (n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))?b:c;
+let first = true, lastSec = -1;
+function tick(){
+  const d = now(), ph = phase(d), holiday = ph.mode !== 'count';
+  document.body.classList.toggle('holiday', holiday);
+  document.body.classList.toggle('nativity', ph.mode === 'nativity');
+  if (holiday){
+    const star = ph.mode === 'star';
+    document.getElementById('doneTitle').textContent = star ? 'Wigilia!' : 'Wesołych Świąt!';
+    document.getElementById('doneSub').textContent = star
+      ? 'Zabłysła gwiazda betlejemska. O 20:00 pojawi się szopka.'
+      : 'A światłość w ciemności świeci. Odliczanie wystartuje ponownie 15 stycznia.';
+  } else {
+    const ms = Math.max(0, ph.target - d);
+    const sec = Math.floor(ms/1000);
+    if (sec !== lastSec){
+      lastSec = sec;
+      const D = Math.floor(sec/86400), H = Math.floor(sec%86400/3600),
+            M = Math.floor(sec%3600/60), S = sec%60;
+      units.d.setLabel(pl(D,'dzień','dni','dni'));
+      units.d.set(D,!first); units.h.set(H,!first); units.m.set(M,!first); units.s.set(S,!first);
+      first = false;
+      document.getElementById('sub').textContent =
+        `${ph.target.getDate()}.${String(ph.target.getMonth()+1).padStart(2,'0')}.${ph.target.getFullYear()}`;
+      const verb = D===1 ? 'został' : (D>=2 && D<=4) ? 'zostały' : 'zostało';
+      document.getElementById('t1').textContent = `Do Wigilii ${D===0 ? 'zostało' : verb}`;
+      document.getElementById('t2').textContent = D===0 ? 'mniej niż dzień' : `${D} ${pl(D,'dzień','dni','dni')}`;
+    }
+  }
+  setTimeout(tick, 1000 - (now().getTime() % 1000) + 5);   // zsynchronizowane z pełną sekundą
+}
+tick();
+
+/* ---------- układ sceny na wąskim ekranie (telefon pionowo) ---------- */
+(function(){
+  const svg = document.getElementById('scene');
+  const mq = window.matchMedia ? matchMedia('(max-aspect-ratio: 4/5)') : null;
+  const POS = {  // [normalnie, kompaktowo]
+    gTree:[[0,0],[1010,0]], gC1:[[300,288],[975,288]], gC2:[[336,288],[1013,288]],
+    gL1:[[400,288],[655,288]], gL2:[[445,288],[855,288]], gSnow:[[515,288],[585,288]]
+  };
+  function layout(){
+    const c = !!(mq && mq.matches);
+    svg.setAttribute('viewBox', c ? '530 0 720 320' : '0 0 1200 320');
+    for (const id in POS){
+      const [x,y] = POS[id][c?1:0];
+      document.getElementById(id).setAttribute('transform', `translate(${x},${y})`);
+    }
+  }
+  // słodycze rysujemy przed Mikołajem (nad domkiem), żeby po przesunięciu przed ścianę były widoczne
+  const santa = svg.querySelector('g[clip-path]');
+  ['gC1','gC2','gL1','gL2'].forEach(id => svg.insertBefore(document.getElementById(id), santa));
+  layout();
+  if (mq) (mq.addEventListener ? mq.addEventListener('change', layout) : mq.addListener(layout));
+})();
+
+/* ---------- dekoracje: gwiazdy, girlanda, lampki ---------- */
+(function(){
+  const NS = 'http://www.w3.org/2000/svg', COLORS = ['#ff4b4b','#ffd54a','#4da3ff','#5be37d','#ff7ad9'];
+  const el = (n, a={}, p) => { const e = document.createElementNS(NS,n);
+    for (const k in a) e.setAttribute(k,a[k]); if (p) p.append(e); return e; };
+
+  // gwiazdy
+  const st = document.getElementById('stars');
+  for (let i=0;i<36;i++){
+    const s = document.createElement('i'), z = 1+Math.random()*1.6;
+    s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*52}%;width:${z}px;height:${z}px;`+
+      `animation-delay:${-Math.random()*3}s;animation-duration:${2+Math.random()*2.5}s`;
+    st.append(s);
+  }
+
+  // lampki na choince, krawędzi dachu i sople
+  const tl = document.getElementById('treeLights');
+  [[158,100],[184,118],[150,128],[160,150],[185,165],[140,180],[205,184],[150,205],[188,215],
+   [125,235],[215,238],[170,232],[165,125],[200,225]].forEach(([x,y],i)=>{
+    const g = el('g',{class:'bulb',style:`--d:${(i%5)*.3}s`},tl);
+    el('circle',{cx:x,cy:y,r:8,fill:COLORS[i%5],opacity:.28},g);
+    el('circle',{cx:x,cy:y,r:4.2,fill:COLORS[i%5]},g);
+  });
+  const rl = document.getElementById('roofLights'), ic = document.getElementById('icicles');
+  for (let x=640,i=0;x<1130;x+=26,i++){
+    const g = el('g',{class:'bulb',style:`--d:${(i%5)*.3}s`},rl);
+    el('circle',{cx:x,cy:213,r:7,fill:COLORS[i%5],opacity:.28},g);
+    el('circle',{cx:x,cy:213,r:3.6,fill:COLORS[i%5]},g);
+    if (i%2) el('polygon',{points:`${x-5},196 ${x+5},196 ${x},${204+(i%3)*6}`,fill:'#d7e8ff'},ic);
+  }
+
+  // girlanda na górze
+  const gs = document.getElementById('garland');
+  function garland(){
+    while (gs.firstChild) gs.removeChild(gs.firstChild);
+    const w = innerWidth, seg = Math.max(2, Math.round(w/230)), sw = w/seg;
+    gs.setAttribute('viewBox',`0 0 ${w} 70`);
+    let d = 'M0,-2';
+    for (let i=0;i<seg;i++) d += ` Q${sw*(i+.5)},46 ${sw*(i+1)},-2`;
+    const path = el('path',{d,fill:'none',stroke:'#1f3a2a','stroke-width':3},gs);
+    const L = path.getTotalLength(), n = Math.floor(L/36);
+    for (let k=1;k<=n;k++){
+      const p = path.getPointAtLength(k*L/(n+1)), c = COLORS[k%5];
+      const g = el('g',{class:'bulb',style:`--d:${(k%5)*.32}s`},gs);
+      el('circle',{cx:p.x,cy:p.y+7,r:10,fill:c,opacity:.25},g);
+      el('ellipse',{cx:p.x,cy:p.y+7,rx:4,ry:5.5,fill:c},g);
+      el('rect',{x:p.x-2,y:p.y,width:4,height:3,fill:'#222'},g);
+    }
+  }
+  garland(); let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(garland,150); });
+})();
+
+/* ---------- 3D snow (Canvas 2D, perspective projection) ---------- */
+(function(){
+  const c = document.getElementById('fx'), g = c.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let W,H,dpr, N = 0, pts = [];
+  const FOV = 380, DEPTH = 900;
+  function resize(){
+    dpr = Math.min(devicePixelRatio||1, 1.5);              // limit kosztu na ekranach retina
+    W = c.width = innerWidth*dpr; H = c.height = innerHeight*dpr;
+    N = Math.round(Math.min(220, innerWidth*innerHeight/9000)); // skaluje się do ekranu
+    pts = Array.from({length:N}, ()=>({
+      x:(Math.random()-.5)*innerWidth*2, y:(Math.random()-.5)*innerHeight*2,
+      z:Math.random()*DEPTH, v:20+Math.random()*40, ph:Math.random()*6.28
+    }));
+  }
+  addEventListener('resize', resize); resize();
+  let last = performance.now(), running = true;
+  function frame(t){
+    if (!running) return;
+    const dt = Math.min(.05,(t-last)/1000); last = t;
+    g.clearRect(0,0,W,H);
+    for (const p of pts){
+      if (!reduce){
+        p.y += p.v*dt; p.x += Math.sin(t/1800+p.ph)*10*dt; p.z -= 18*dt;
+        if (p.y > innerHeight) p.y = -innerHeight;
+        if (p.z < 1) p.z = DEPTH;
+      }
+      const k = FOV/(FOV+p.z);
+      const sx = W/2 + p.x*k*dpr, sy = H/2 + p.y*k*dpr;
+      const r = Math.max(.6, 3.2*k)*dpr;
+      g.globalAlpha = Math.min(.9, k*1.1);
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(sx,sy,r,0,6.283); g.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  // wstrzymaj, gdy karta jest ukryta
+  document.addEventListener('visibilitychange', ()=>{
+    running = !document.hidden;
+    if (running){ last = performance.now(); requestAnimationFrame(frame); }
+  });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
